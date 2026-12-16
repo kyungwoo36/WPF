@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>중소기업 보안 환경 모사 · 서경우</title>
+<title>Nginx 웹 서버 구축 및 Fail2Ban 기반 침입 방어 · 서경우</title>
 <link rel="preconnect" href="https://cdn.jsdelivr.net">
 <link href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" rel="stylesheet">
 <style>
@@ -59,6 +59,8 @@
   .proj-meta { display: flex; gap: 28px; margin-top: 28px; padding-top: 28px; border-top: 1px solid var(--border); flex-wrap: wrap; }
   .meta-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-muted); font-weight: 500; margin-bottom: 4px; }
   .meta-value { font-size: 13px; color: var(--text-primary); font-weight: 500; }
+  .img-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 20px 0; }
+  .img-grid img { width: 100%; border-radius: 10px; border: 1px solid var(--border); display: block; }
 
   /* BODY */
   .proj-body { max-width: 800px; margin: 0 auto; padding: 0 40px 60px; }
@@ -176,359 +178,131 @@
     .det-badge { grid-column: 2; }
     .tab-nav { margin-left: -20px; margin-right: -20px; padding: 0 20px; }
   }
+
+/* Evidence image gallery */
+.evidence-title{font-size:13px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;margin:24px 0 12px;color:var(--muted)}
+.evidence-gallery{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:12px 0 22px}
+.evidence-card{margin:0;border:1px solid var(--border);border-radius:12px;overflow:hidden;background:var(--white);cursor:zoom-in;transition:transform .2s,box-shadow .2s}
+.evidence-card:hover{transform:translateY(-2px);box-shadow:0 8px 24px rgba(0,0,0,.08)}
+.evidence-card img{display:block;width:100%;height:220px;object-fit:contain;background:#f6f7f9}
+.evidence-card figcaption{padding:10px 12px;font-size:12px;line-height:1.55;color:var(--text);background:var(--white)}
+.evidence-note{font-size:12px;color:var(--muted);margin:-8px 0 18px}
+.lightbox{position:fixed;inset:0;background:rgba(10,14,20,.86);display:none;align-items:center;justify-content:center;padding:28px;z-index:9999}
+.lightbox.open{display:flex}
+.lightbox img{max-width:min(1200px,94vw);max-height:88vh;object-fit:contain;border-radius:10px;box-shadow:0 20px 70px rgba(0,0,0,.4);background:#fff}
+.lightbox-close{position:fixed;right:24px;top:18px;width:42px;height:42px;border:0;border-radius:50%;background:#fff;color:#111;font-size:24px;cursor:pointer}
+@media(max-width:800px){.evidence-gallery{grid-template-columns:1fr 1fr}.evidence-card img{height:180px}}
+@media(max-width:520px){.evidence-gallery{grid-template-columns:1fr}.evidence-card img{height:240px}}
+
+</style>
+
+<style>
+.finding-card{background:var(--white);border:1px solid var(--border);border-radius:10px;padding:18px 20px;margin:12px 0}
+.finding-head{display:flex;justify-content:space-between;gap:12px;align-items:center;margin-bottom:8px}
+.finding-title{font-size:15px;font-weight:600}
+@media(max-width:640px){.finding-head{align-items:flex-start;flex-direction:column}}
+</style>
+
+
+<style>
+.evidence-title{color:var(--text-muted)}
+.evidence-card figcaption{color:var(--text-secondary)}
+.evidence-card img{object-fit:contain}
 </style>
 </head>
 <body>
-
-<header>
-  <div class="logo">서경우<span>.</span></div>
-  <nav>
-    <a href="index.html">홈</a>
-    <a href="index.html#projects">프로젝트</a>
-  </nav>
-</header>
-
-<!-- HERO -->
-<div class="proj-hero">
-  <div class="proj-hero-inner">
-    <a href="index.html#projects" class="back-link">← 프로젝트 목록</a>
-    <div class="proj-tags">
-      <span class="tag tag-blue">웹 보안</span>
-      <span class="tag tag-blue">로그 분석</span>
-      <span class="tag tag-blue">보안 관제</span>
-      <span class="tag tag-blue">개인정보보호</span>
-      <span class="tag tag-gray">Ubuntu</span>
-      <span class="tag tag-gray">Apache</span>
-      <span class="tag tag-gray">DVWA</span>
-      <span class="tag tag-gray">ELK Stack</span>
-      <span class="tag tag-gray">Kali Linux</span>
-    </div>
-    <h1>중소기업 보안 환경 모사 프로젝트</h1>
-    <p class="summary">
-      리눅스 서버에 웹 서비스를 구축하고 OWASP 기준 취약점 점검 및 조치,
-      ELK Stack 기반 로그 수집 및 이상행위 탐지, 개인정보 관리체계 문서화까지
-      보안 엔지니어의 전 업무 사이클을 직접 구현했습니다.
-    </p>
-    <div class="proj-meta">
-      <div class="meta-item"><div class="meta-label">도구</div><div class="meta-value">Apache · DVWA · Nikto · ELK Stack</div></div>
-      <div class="meta-item"><div class="meta-label">환경</div><div class="meta-value">Ubuntu 22.04 · Kali Linux · VirtualBox</div></div>
-      <div class="meta-item"><div class="meta-label">유형</div><div class="meta-value">홈랩 실습 프로젝트</div></div>
-    </div>
-  </div>
+<header><div class="logo">서경우<span>.</span></div><nav><a href="index.html">홈</a><a href="index.html#projects">프로젝트</a></nav></header>
+<div class="proj-hero"><div class="proj-hero-inner">
+<a href="index.html#projects" class="back-link">← 프로젝트 목록</a>
+<div class="proj-tags">
+<span class="tag tag-blue">Linux 서버 구축</span><span class="tag tag-blue">서버 보안</span><span class="tag tag-blue">침해 대응</span>
+<span class="tag tag-gray">Rocky Linux 9</span><span class="tag tag-gray">Nginx</span><span class="tag tag-gray">OpenSSH</span><span class="tag tag-gray">firewalld</span><span class="tag tag-gray">Fail2Ban</span><span class="tag tag-gray">Kali Linux</span><span class="tag tag-gray">Nmap</span>
 </div>
-
-<!-- BODY -->
+<h1>Rocky Linux 기반 Nginx 웹 서버 구축 및 보안 강화</h1>
+<p class="summary">VirtualBox 환경에서 Rocky Linux 9 서버를 구축하고 Nginx 웹 서비스를 운영했습니다. OpenSSH 원격 관리, firewalld 접근 제어 정책을 구성한 뒤 Kali Linux와 Nmap으로 노출 서비스를 점검하고, Fail2Ban을 적용해 SSH 무차별 대입 공격 탐지 및 자동 차단을 검증했습니다.</p>
+<div class="proj-meta">
+<div class="meta-item"><div class="meta-label">Host OS</div><div class="meta-value">Windows 11</div></div>
+<div class="meta-item"><div class="meta-label">Virtualization</div><div class="meta-value">Oracle VirtualBox</div></div>
+<div class="meta-item"><div class="meta-label">Server</div><div class="meta-value">Rocky Linux 9 · Nginx · OpenSSH</div></div>
+<div class="meta-item"><div class="meta-label">Security</div><div class="meta-value">firewalld · Fail2Ban · Kali Linux · Nmap</div></div>
+</div></div></div>
 <div class="proj-body">
+<div class="tab-nav">
+<button class="tab-btn active" onclick="switchTab(event,'tab1')">PART 1 · 프로젝트 개요</button>
+<button class="tab-btn" onclick="switchTab(event,'tab2')">PART 2 · 서버 구축</button>
+<button class="tab-btn" onclick="switchTab(event,'tab3')">PART 3 · 보안 점검 및 대응</button>
+</div>
+<div id="tab1" class="tab-panel active"><div class="section"><div class="section-header"><div class="section-num">1</div><h2>프로젝트 개요</h2></div><p>VirtualBox 가상화 환경에 Rocky Linux 9 서버를 구축하고 Nginx 웹 서비스를 운영했습니다. SSH 원격 관리 환경과 방화벽 접근 제어 정책을 구성한 뒤, 별도의 Kali Linux 환경에서 서비스 노출 상태와 SSH 보안 설정을 점검했습니다.</p><div class="finding-card"><div class="finding-title">프로젝트 목적</div><ul class="rule-list"><li class="rule-item"><div class="rule-icon">1</div>Linux 서버 구축 및 운영 경험 확보</li><li class="rule-item"><div class="rule-icon">2</div>웹 서버 운영 및 SSH 원격 관리 환경 구성</li><li class="rule-item"><div class="rule-icon">3</div>firewalld를 이용한 접근 제어 정책 적용</li><li class="rule-item"><div class="rule-icon">4</div>공격 탐지·차단 메커니즘과 로그 분석 이해</li></ul></div></div>
+<div class="section"><div class="section-header"><div class="section-num">2</div><h2>시스템 구성</h2></div><div class="code-block">Windows 11 Host
+│
+└─ Oracle VirtualBox
+   ├─ Rocky Linux 9 (Server)
+   │  ├─ Nginx (HTTP : 80)
+   │  ├─ OpenSSH (SSH : 22)
+   │  ├─ firewalld
+   │  └─ Fail2Ban (sshd Jail)
+   │
+   └─ Kali Linux (Security Test)
+      └─ Nmap</div><p>Windows 11 호스트에서 VirtualBox를 통해 Rocky Linux 서버와 Kali Linux 점검 환경을 분리 구성했습니다. Kali Linux를 이용한 점검은 본인이 구축한 실습 서버를 대상으로 수행했습니다.</p></div>
+<div class="section"><div class="section-header"><div class="section-num">3</div><h2>구축 환경</h2></div><table class="tbl"><thead><tr><th>구분</th><th>구성 요소</th><th>역할</th></tr></thead><tbody><tr><td>Host OS</td><td>Windows 11</td><td>가상화 호스트</td></tr><tr><td>Virtualization</td><td>Oracle VirtualBox</td><td>가상 서버 및 점검 환경 구성</td></tr><tr><td>Server OS</td><td>Rocky Linux 9</td><td>웹 서버 운영 및 보안 설정</td></tr><tr><td>Web / Remote</td><td>Nginx / OpenSSH</td><td>HTTP 서비스 / 원격 관리</td></tr><tr><td>Firewall</td><td>firewalld</td><td>HTTP·SSH 접근 허용 정책</td></tr><tr><td>Security</td><td>Fail2Ban</td><td>SSH 인증 실패 탐지 및 IP 차단</td></tr><tr><td>Test</td><td>Kali Linux / Nmap</td><td>서비스 및 포트 노출 점검</td></tr></tbody></table></div>
+</div>
+<div id="tab2" class="tab-panel"><div class="section"><div class="section-header"><div class="section-num">1</div><h2>Rocky Linux 서버 구축 및 네트워크 확인</h2></div><p>VirtualBox에 Rocky Linux 9를 설치하고 네트워크 연결 상태와 서버 IP 주소를 확인했습니다. 이후 패키지 업데이트를 수행해 기본 운영 환경을 준비했습니다.</p><div class="code-block">sudo dnf update -y
+ip addr
+hostname -I</div><div class="evidence-title">실제 수행 증적</div><div class="evidence-gallery"><figure class="evidence-card" onclick="openLightbox('gitpicture/p4-1.png', '네트워크 설정 및 서버 IP 확인')"><img src="gitpicture/p4-1.png" alt="네트워크 설정 및 서버 IP 확인" loading="lazy"><figcaption>네트워크 설정 및 서버 IP 확인</figcaption></figure></div><div class="evidence-note">이미지를 클릭하면 원본 크기로 확대해서 확인할 수 있습니다.</div></div>
+<div class="section"><div class="section-header"><div class="section-num">2</div><h2>OpenSSH 원격 접속 구성</h2></div><p>OpenSSH 서비스를 활성화하고 부팅 시 자동 시작되도록 설정했습니다. Windows 11 PowerShell에서 SSH 클라이언트를 이용해 Rocky Linux 서버에 원격 접속되는지 확인했습니다.</p><div class="code-block">sudo systemctl enable sshd
+sudo systemctl start sshd
+systemctl status sshd</div><div class="evidence-title">실제 수행 증적</div><div class="evidence-gallery"><figure class="evidence-card" onclick="openLightbox('gitpicture/p4-2.png', 'OpenSSH 서비스 활성화 및 실행 상태 확인')"><img src="gitpicture/p4-2.png" alt="OpenSSH 서비스 활성화 및 실행 상태 확인" loading="lazy"><figcaption>OpenSSH 서비스 활성화 및 실행 상태 확인</figcaption></figure><figure class="evidence-card" onclick="openLightbox('gitpicture/p4-3.png', 'Windows 환경에서 SSH 원격 접속 성공')"><img src="gitpicture/p4-3.png" alt="Windows 환경에서 SSH 원격 접속 성공" loading="lazy"><figcaption>Windows 환경에서 SSH 원격 접속 성공</figcaption></figure></div><div class="evidence-note">이미지를 클릭하면 원본 크기로 확대해서 확인할 수 있습니다.</div></div>
+<div class="section"><div class="section-header"><div class="section-num">3</div><h2>Nginx 웹 서버 구축</h2></div><p>Nginx를 설치하고 서비스를 활성화한 뒤 실행 상태를 확인했습니다. 브라우저에서 서버 IP 주소로 접속하여 기본 웹 페이지가 정상적으로 응답하는지 검증했습니다.</p><div class="code-block">sudo dnf install nginx -y
+sudo systemctl enable nginx
+sudo systemctl start nginx
+systemctl status nginx</div><div class="evidence-title">실제 수행 증적</div><div class="evidence-gallery"><figure class="evidence-card" onclick="openLightbox('gitpicture/p4-4.png', 'Nginx 서비스 활성화 및 Active 상태 확인')"><img src="gitpicture/p4-4.png" alt="Nginx 서비스 활성화 및 Active 상태 확인" loading="lazy"><figcaption>Nginx 서비스 활성화 및 Active 상태 확인</figcaption></figure><figure class="evidence-card" onclick="openLightbox('gitpicture/p4-6.png', '브라우저를 통한 Nginx 웹 서비스 접속 확인')"><img src="gitpicture/p4-6.png" alt="브라우저를 통한 Nginx 웹 서비스 접속 확인" loading="lazy"><figcaption>브라우저를 통한 Nginx 웹 서비스 접속 확인</figcaption></figure></div><div class="evidence-note">이미지를 클릭하면 원본 크기로 확대해서 확인할 수 있습니다.</div></div>
+</div>
+<div id="tab3" class="tab-panel"><div class="section"><div class="section-header"><div class="section-num">1</div><h2>firewalld 접근 제어 정책 적용</h2></div><p>서버에 필요한 HTTP와 SSH 서비스만 허용하도록 firewalld 정책을 구성했습니다. 영구 정책을 추가한 뒤 방화벽 설정을 다시 불러오고 적용된 규칙을 확인했습니다.</p><div class="code-block">sudo firewall-cmd --permanent --add-service=http
+sudo firewall-cmd --permanent --add-service=ssh
+sudo firewall-cmd --reload
+sudo firewall-cmd --list-all</div><div class="finding-card"><div class="finding-title">정책 적용 방향</div><p>웹 서비스 운영에 필요한 HTTP와 원격 관리를 위한 SSH만 허용하도록 구성했습니다. 실제 외부 공개 환경에서는 관리망 제한, 접속 IP 제한 등 추가 통제를 함께 고려해야 합니다.</p></div><div class="evidence-title">실제 수행 증적</div><div class="evidence-gallery"><figure class="evidence-card" onclick="openLightbox('gitpicture/p4-5.png', 'firewalld 정책 설정 (HTTP, SSH 서비스 허용)')"><img src="gitpicture/p4-5.png" alt="firewalld 정책 설정 (HTTP, SSH 서비스 허용)" loading="lazy"><figcaption>firewalld 정책 설정 (HTTP, SSH 서비스 허용)</figcaption></figure></div><div class="evidence-note">이미지를 클릭하면 원본 크기로 확대해서 확인할 수 있습니다.</div></div>
+<div class="section"><div class="section-header"><div class="section-num">2</div><h2>Kali Linux 기반 서비스 점검</h2></div><p>Kali Linux에서 Nmap 서비스 탐지를 수행해 Rocky Linux 서버에서 외부에 노출되는 포트와 서비스를 확인했습니다. 점검 결과 SSH(22/tcp)와 HTTP(80/tcp) 서비스가 열려 있는지 확인했습니다.</p><div class="code-block">nmap -sV 192.168.0.19
 
-  <div class="tab-nav">
-    <button class="tab-btn active" onclick="switchTab(event,'tab1')">PART 1 · 웹 취약점 점검·조치</button>
-    <button class="tab-btn" onclick="switchTab(event,'tab2')">PART 2 · 로그 수집·이상행위 탐지</button>
-    <button class="tab-btn" onclick="switchTab(event,'tab3')">PART 3 · 관리체계 문서화</button>
-  </div>
+예상 확인 항목
+22/tcp  open  ssh
+80/tcp  open  http</div><div class="finding-card"><div class="finding-title">점검 관점</div><p>방화벽에서 허용한 서비스가 실제 네트워크 스캔 결과와 일치하는지 비교하여 불필요한 서비스 노출 여부를 확인했습니다.</p></div><div class="evidence-title">실제 수행 증적</div><div class="evidence-gallery"><figure class="evidence-card" onclick="openLightbox('gitpicture/p4-7.png', 'Nmap 서비스 점검 결과 (22/tcp SSH, 80/tcp HTTP 확인)')"><img src="gitpicture/p4-7.png" alt="Nmap 서비스 점검 결과 (22/tcp SSH, 80/tcp HTTP 확인)" loading="lazy"><figcaption>Nmap 서비스 점검 결과 (22/tcp SSH, 80/tcp HTTP 확인)</figcaption></figure></div><div class="evidence-note">이미지를 클릭하면 원본 크기로 확대해서 확인할 수 있습니다.</div></div>
+<div class="section"><div class="section-header"><div class="section-num">3</div><h2>Fail2Ban 설치 및 SSH Jail 구성</h2></div><p>SSH 로그인 실패가 반복되는 상황을 탐지하고 공격 원본 IP를 자동 차단하기 위해 Fail2Ban을 설치했습니다. 서비스 자동 시작을 설정하고 sshd Jail을 활성화했습니다.</p><div class="code-block">sudo dnf install fail2ban -y
+sudo systemctl enable fail2ban
+sudo systemctl start fail2ban
+sudo fail2ban-client status</div><p class="sub-title">sshd Jail 설정 예시 · /etc/fail2ban/jail.local</p><div class="code-block">[DEFAULT]
+bantime = 600
+findtime = 600
+maxretry = 3
 
-  <!-- ══ PART 1 ══ -->
-  <div id="tab1" class="tab-panel active">
+[sshd]
+enabled = true</div><p>위 설정은 600초(findtime) 동안 인증 실패가 3회(maxretry) 발생한 IP를 600초(bantime) 동안 차단하도록 구성한 예시입니다.</p><div class="evidence-title">실제 수행 증적</div><div class="evidence-gallery"><figure class="evidence-card" onclick="openLightbox('gitpicture/p4-8.png', 'Fail2Ban 설치 완료')"><img src="gitpicture/p4-8.png" alt="Fail2Ban 설치 완료" loading="lazy"><figcaption>Fail2Ban 설치 완료</figcaption></figure><figure class="evidence-card" onclick="openLightbox('gitpicture/p4-9.png', 'Fail2Ban Jail(sshd) 등록 확인')"><img src="gitpicture/p4-9.png" alt="Fail2Ban Jail(sshd) 등록 확인" loading="lazy"><figcaption>Fail2Ban Jail(sshd) 등록 확인</figcaption></figure></div><div class="evidence-note">이미지를 클릭하면 원본 크기로 확대해서 확인할 수 있습니다.</div></div>
+<div class="section"><div class="section-header"><div class="section-num">4</div><h2>SSH Brute Force 공격 시뮬레이션 및 차단 검증</h2></div><p>Kali Linux에서 실습용 Rocky Linux 서버로 SSH 접속을 시도하고, 인증 실패를 반복 발생시켜 무차별 대입 공격 상황을 재현했습니다. Fail2Ban이 설정한 임계치를 감지해 공격 원본 IP를 차단하는지 확인했습니다.</p><div class="code-block">ssh 사용자명@192.168.0.19
 
-    <div class="section">
-      <div class="section-header"><div class="section-num">1</div><h2>환경 구성</h2></div>
-      <p>VirtualBox 위에 Ubuntu 22.04 서버(VM1)와 Kali Linux(VM2)를 Host-Only Network로 연결했습니다. Ubuntu에 Apache2 + PHP + MySQL을 설치하고 취약한 실습용 웹앱 DVWA를 배포해 점검 대상 서버를 구축했습니다.</p>
-      <div class="steps">
-        <div class="step"><div class="step-num">1</div><div><div class="step-title">VM 구성</div><div class="step-desc">Ubuntu 22.04 (웹서버) · Kali Linux (공격자) — Host-Only Network 연결</div></div></div>
-        <div class="step"><div class="step-num">2</div><div><div class="step-title">Apache2 + PHP + MySQL 설치</div><div class="step-desc">apt로 웹 스택 설치 및 서비스 활성화</div></div></div>
-        <div class="step"><div class="step-num">3</div><div><div class="step-title">DVWA 배포</div><div class="step-desc">GitHub에서 DVWA 클론 후 /var/www/html 에 배치, DB 초기화 완료</div></div></div>
-        <div class="step"><div class="step-num">4</div><div><div class="step-title">접속 확인</div><div class="step-desc">Kali 브라우저에서 http://[Ubuntu IP]/DVWA 접속 및 로그인 확인</div></div></div>
-      </div>
-      <div class="img-block">
-        <div class="img-placeholder"><span class="ph-icon">🖼</span><span>DVWA 초기 접속 화면 스크린샷</span></div>
-        <p class="img-caption">① Ubuntu VM — DVWA 웹 서비스 구동 확인</p>
-      </div>
-    </div>
+# 실습 계정으로 접속을 시도하고
+# 비밀번호 인증 실패가 반복되는 상황 확인</div><p class="sub-title">차단 상태 확인</p><div class="code-block">sudo fail2ban-client status sshd
 
-    <div class="section">
-      <div class="section-header"><div class="section-num">2</div><h2>취약점 스캔 (Before)</h2></div>
-      <p>Kali Linux에서 Nikto와 Nmap으로 웹서버를 스캔했습니다. Apache 버전 노출, 디렉터리 리스팅, 보안 헤더 미설정 등 다수의 취약점이 발견됐습니다.</p>
-      <div class="code-block"><span class="cm"># Nikto 웹 취약점 스캐너</span>
-nikto -h http://192.168.56.101 -o before.txt
-
-<span class="cm"># Nmap 포트·서비스 스캔</span>
-nmap -sV -sC 192.168.56.101</div>
-      <div class="img-grid">
-        <div>
-          <div class="img-placeholder" style="min-height:160px;"><span class="ph-icon">🖼</span><span>Nikto 스캔 결과</span></div>
-          <p class="img-caption">② Nikto 취약점 목록 (Before)</p>
-        </div>
-        <div>
-          <div class="img-placeholder" style="min-height:160px;"><span class="ph-icon">🖼</span><span>Nmap 스캔 결과</span></div>
-          <p class="img-caption">③ Nmap 열린 포트·서비스 확인</p>
-        </div>
-      </div>
-    </div>
-
-    <div class="section">
-      <div class="section-header"><div class="section-num">3</div><h2>취약점 실습 공격</h2></div>
-      <p>DVWA Security Level을 Low로 설정 후 SQL Injection과 XSS 공격을 단계별로 수행했습니다.</p>
-
-      <p class="sub-title">① SQL Injection — DB 구조 파악 후 데이터 탈취</p>
-      <div class="code-block"><span class="cm"># 1단계: 취약점 확인</span>
-<span class="val">1'</span>  →  SQL 에러 발생 확인
-
-<span class="cm"># 2단계: 컬럼 수 파악</span>
-<span class="val">1' ORDER BY 2#</span>  →  정상  /  <span class="val">1' ORDER BY 3#</span>  →  에러 → 컬럼 2개
-
-<span class="cm"># 3단계: DB 이름 파악</span>
-<span class="val">1' UNION SELECT database(), null#</span>  →  dvwa
-
-<span class="cm"># 4단계: 테이블 목록</span>
-<span class="val">1' UNION SELECT table_name, null FROM information_schema.tables WHERE table_schema='dvwa'#</span>
-
-<span class="cm"># 5단계: 컬럼 목록</span>
-<span class="val">1' UNION SELECT column_name, null FROM information_schema.columns WHERE table_name='users'#</span>
-
-<span class="cm"># 6단계: 데이터 추출</span>
-<span class="val">1' UNION SELECT user, password FROM users#</span>  →  계정·해시 노출</div>
-      <div class="img-block">
-        <div class="img-placeholder"><span class="ph-icon">🖼</span><span>SQLi 공격 성공 — users 테이블 계정·해시 노출 화면</span></div>
-        <p class="img-caption">④ SQL Injection — 계정·패스워드 해시 탈취 성공</p>
-      </div>
-
-      <p class="sub-title">② XSS (Reflected)</p>
-      <div class="code-block"><span class="cm"># 입력창에 스크립트 삽입</span>
-<span class="str">&lt;script&gt;alert('XSS')&lt;/script&gt;</span>
-
-<span class="cm"># 결과: alert 팝업 실행 → 스크립트 인젝션 가능 확인</span></div>
-      <div class="img-block">
-        <div class="img-placeholder"><span class="ph-icon">🖼</span><span>XSS 공격 성공 — alert 팝업 화면</span></div>
-        <p class="img-caption">⑤ XSS Reflected — 스크립트 실행 확인</p>
-      </div>
-    </div>
-
-    <div class="section">
-      <div class="section-header"><div class="section-num">4</div><h2>취약점 조치 (After)</h2></div>
-      <p>소스 코드 수정 및 Apache 설정 변경으로 각 취약점을 조치하고 재스캔으로 결과를 검증했습니다.</p>
-
-      <p class="sub-title">① SQL Injection — Prepared Statement 적용</p>
-      <div class="before-after">
-        <div class="ba-card before"><div class="ba-label">BEFORE — 취약한 코드</div><div class="ba-body">$query = "SELECT ...
-  WHERE user_id = '$id'";</div></div>
-        <div class="ba-card after"><div class="ba-label">AFTER — Prepared Statement</div><div class="ba-body">$stmt = $pdo->prepare(
-  "SELECT ... WHERE user_id = ?");
-$stmt->execute([$id]);</div></div>
-      </div>
-      <div class="img-grid">
-        <div><div class="img-placeholder" style="min-height:150px;"><span class="ph-icon">🖼</span><span>조치 전 — 공격 성공</span></div><p class="img-caption">조치 전 — 데이터 탈취 성공</p></div>
-        <div><div class="img-placeholder" style="min-height:150px;"><span class="ph-icon">🖼</span><span>조치 후 — 공격 실패</span></div><p class="img-caption">조치 후 — 결과 없음 / 에러</p></div>
-      </div>
-
-      <p class="sub-title">② XSS — 입력값 이스케이프 처리</p>
-      <div class="before-after">
-        <div class="ba-card before"><div class="ba-label">BEFORE</div><div class="ba-body">echo "Hello " . $_GET['name'];</div></div>
-        <div class="ba-card after"><div class="ba-label">AFTER</div><div class="ba-body">echo "Hello " . htmlspecialchars(
-  $_GET['name'], ENT_QUOTES);</div></div>
-      </div>
-
-      <p class="sub-title">③ Apache 버전 정보 노출 조치</p>
-      <div class="before-after">
-        <div class="ba-card before"><div class="ba-label">BEFORE — curl -I 응답</div><div class="ba-body">Server: Apache/2.4.52 (Ubuntu)
-X-Powered-By: PHP/8.1.2</div></div>
-        <div class="ba-card after"><div class="ba-label">AFTER — 버전 숨김</div><div class="ba-body">Server: Apache</div></div>
-      </div>
-      <div class="img-block">
-        <div class="img-placeholder"><span class="ph-icon">🖼</span><span>security.conf vi 편집 화면 / curl -I Before·After 비교</span></div>
-        <p class="img-caption">⑥ ServerTokens Prod / ServerSignature Off 설정 변경</p>
-      </div>
-      <div class="img-block">
-        <div class="img-placeholder"><span class="ph-icon">🖼</span><span>Nikto 재스캔 결과 — 취약점 감소 확인</span></div>
-        <p class="img-caption">⑦ Nikto 재스캔 (After) — 조치 후 취약점 항목 감소</p>
-      </div>
-    </div>
-
-    <div class="section">
-      <div class="section-header"><div class="section-num">5</div><h2>취약점 점검 결과</h2></div>
-      <table class="tbl">
-        <thead><tr><th>취약점</th><th>위험도</th><th>발견 내용</th><th>조치 방법</th><th>결과</th></tr></thead>
-        <tbody>
-          <tr><td>SQL Injection</td><td><span class="sev critical">Critical</span></td><td>login 파라미터 우회, DB 데이터 탈취 가능</td><td>Prepared Statement 적용</td><td><span class="check">✓ 완료</span></td></tr>
-          <tr><td>XSS (Reflected)</td><td><span class="sev high">High</span></td><td>입력값 그대로 출력, 스크립트 실행</td><td>htmlspecialchars() 처리</td><td><span class="check">✓ 완료</span></td></tr>
-          <tr><td>서버 버전 노출</td><td><span class="sev medium">Medium</span></td><td>Apache/PHP 버전 응답 헤더 노출</td><td>ServerTokens Prod 설정</td><td><span class="check">✓ 완료</span></td></tr>
-          <tr><td>디렉터리 리스팅</td><td><span class="sev medium">Medium</span></td><td>웹 루트 디렉터리 목록 노출</td><td>Options -Indexes 설정</td><td><span class="check">✓ 완료</span></td></tr>
-        </tbody>
-      </table>
-    </div>
-
-  </div><!-- /tab1 -->
-
-  <!-- ══ PART 2 ══ -->
-  <div id="tab2" class="tab-panel">
-
-    <div class="section">
-      <div class="section-header"><div class="section-num">1</div><h2>ELK Stack 구축</h2></div>
-      <p>Ubuntu VM에 Elasticsearch, Logstash, Kibana를 설치하고 Apache 접근 로그와 시스템 인증 로그를 수집하는 파이프라인을 구성했습니다.</p>
-      <div class="steps">
-        <div class="step"><div class="step-num">1</div><div><div class="step-title">Elasticsearch 설치 및 실행</div><div class="step-desc">apt로 설치 후 systemctl enable elasticsearch</div></div></div>
-        <div class="step"><div class="step-num">2</div><div><div class="step-title">Logstash 파이프라인 설정</div><div class="step-desc">/etc/logstash/conf.d/apache.conf 작성 — input(file) → filter(grok) → output(elasticsearch)</div></div></div>
-        <div class="step"><div class="step-num">3</div><div><div class="step-title">Kibana 대시보드 설정</div><div class="step-desc">Index Pattern 생성, 시각화 패널 구성</div></div></div>
-        <div class="step"><div class="step-num">4</div><div><div class="step-title">서비스 상태 확인</div><div class="step-desc">systemctl status elasticsearch / logstash / kibana — 모두 active 확인</div></div></div>
-      </div>
-      <div class="code-block"><span class="cm"># Logstash 파이프라인 설정 (apache.conf)</span>
-<span class="kw">input</span> {
-  file {
-    path => <span class="str">"/var/log/apache2/access.log"</span>
-    start_position => <span class="str">"beginning"</span>
-  }
-}
-<span class="kw">filter</span> {
-  grok {
-    match => { <span class="str">"message"</span> => <span class="str">"%{COMBINEDAPACHELOG}"</span> }
-  }
-}
-<span class="kw">output</span> {
-  elasticsearch {
-    hosts => [<span class="str">"localhost:9200"</span>]
-    index => <span class="str">"apache-logs-%{+YYYY.MM.dd}"</span>
-  }
-}</div>
-      <div class="img-grid">
-        <div><div class="img-placeholder" style="min-height:160px;"><span class="ph-icon">🖼</span><span>ELK 서비스 3개 active 상태</span></div><p class="img-caption">① systemctl status — 3개 서비스 실행 확인</p></div>
-        <div><div class="img-placeholder" style="min-height:160px;"><span class="ph-icon">🖼</span><span>Kibana 대시보드 초기 접속</span></div><p class="img-caption">② Kibana 대시보드 — 로그 수집 확인</p></div>
-      </div>
-    </div>
-
-    <div class="section">
-      <div class="section-header"><div class="section-num">2</div><h2>공격 시뮬레이션</h2></div>
-      <p>Kali Linux에서 3가지 공격을 시뮬레이션하고 각각의 로그가 수집·탐지되는지 검증했습니다.</p>
-
-      <p class="sub-title">① SSH 브루트포스 시뮬레이션</p>
-      <div class="code-block"><span class="cm"># Hydra로 SSH 브루트포스</span>
-hydra -l root -P /usr/share/wordlists/rockyou.txt ssh://192.168.56.101</div>
-      <div class="img-block">
-        <div class="img-placeholder"><span class="ph-icon">🖼</span><span>Hydra 브루트포스 실행 화면</span></div>
-        <p class="img-caption">③ Kali — SSH 브루트포스 시뮬레이션 실행</p>
-      </div>
-
-      <p class="sub-title">② 웹 스캐너 접근 탐지</p>
-      <div class="code-block"><span class="cm"># Nikto 스캔 → 웹 로그에 스캐너 User-Agent 기록</span>
-nikto -h http://192.168.56.101</div>
-      <div class="img-block">
-        <div class="img-placeholder"><span class="ph-icon">🖼</span><span>Apache 로그 — Nikto User-Agent 확인</span></div>
-        <p class="img-caption">④ 웹 로그 — Nikto 스캐너 접근 흔적 확인</p>
-      </div>
-    </div>
-
-    <div class="section">
-      <div class="section-header"><div class="section-num">3</div><h2>이상행위 탐지 결과</h2></div>
-      <p>Kibana에서 수집된 로그를 분석하여 이상 패턴 3가지를 시각화하고 탐지 규칙을 설정했습니다.</p>
-      <div class="detection-grid">
-        <div class="detection-item">
-          <div class="det-num">01</div>
-          <div><div class="det-title">SSH 브루트포스 탐지</div><div class="det-desc">단시간 로그인 실패 급증 → auth.log 임계치 룰로 탐지</div></div>
-          <span class="det-badge">탐지 성공</span>
-        </div>
-        <div class="detection-item">
-          <div class="det-num">02</div>
-          <div><div class="det-title">웹 스캐너 접근 탐지</div><div class="det-desc">Apache access.log — Nikto User-Agent 패턴 탐지</div></div>
-          <span class="det-badge">탐지 성공</span>
-        </div>
-        <div class="detection-item">
-          <div class="det-num">03</div>
-          <div><div class="det-title">비정상 시간대 접속</div><div class="det-desc">Kibana 시간대별 접속 시각화로 새벽 이상 접속 탐지</div></div>
-          <span class="det-badge">탐지 성공</span>
-        </div>
-      </div>
-      <div style="margin-top:20px; display:flex; flex-direction:column; gap:16px;">
-        <div class="img-block" style="margin:0;">
-          <div class="img-placeholder" style="min-height:260px;"><span class="ph-icon">🖼</span><span>Kibana 대시보드 — 로그인 실패 급증 시각화</span></div>
-          <p class="img-caption">⑤ Kibana — 브루트포스 패턴 탐지 대시보드</p>
-        </div>
-        <div class="img-grid">
-          <div><div class="img-placeholder" style="min-height:160px;"><span class="ph-icon">🖼</span><span>auth.log 로그인 실패 누적</span></div><p class="img-caption">⑥ /var/log/auth.log 실패 기록</p></div>
-          <div><div class="img-placeholder" style="min-height:160px;"><span class="ph-icon">🖼</span><span>Kibana 알림 규칙 설정 화면</span></div><p class="img-caption">⑦ 임계치 초과 알림 규칙 설정</p></div>
-        </div>
-      </div>
-    </div>
-
-  </div><!-- /tab2 -->
-
-  <!-- ══ PART 3 ══ -->
-  <div id="tab3" class="tab-panel">
-
-    <div class="section">
-      <div class="section-header"><div class="section-num">1</div><h2>가상 시나리오 설정</h2></div>
-      <p>회원 가입·주문·결제 기능을 갖춘 가상 온라인 쇼핑몰 <strong>"SecureMart"</strong>를 가정하여 개인정보보호법 기준에 맞는 보안 관리체계를 수립했습니다.</p>
-      <ul class="rule-list">
-        <li class="rule-item"><div class="rule-icon">S</div>서비스 유형: 온라인 쇼핑몰 (가상 시나리오)</li>
-        <li class="rule-item"><div class="rule-icon">D</div>수집 개인정보: 이름 · 이메일 · 주소 · 결제정보</li>
-        <li class="rule-item"><div class="rule-icon">L</div>적용 기준: 개인정보보호법</li>
-      </ul>
-    </div>
-
-    <div class="section">
-      <div class="section-header"><div class="section-num">2</div><h2>산출 문서 3종</h2></div>
-      <div class="doc-grid">
-        <div class="doc-card"><div class="doc-icon">🔄</div><h4>개인정보 흐름도</h4><p>수집 → 저장 → 이용 → 제3자 제공 → 파기까지 전 과정 시각화</p></div>
-        <div class="doc-card"><div class="doc-icon">🔐</div><h4>접근권한 관리 대장</h4><p>직책별 DB 접근 권한 정의, 최소 권한 원칙 적용 현황</p></div>
-        <div class="doc-card"><div class="doc-icon">⚠️</div><h4>개인정보 위험 평가서</h4><p>위협 시나리오별 발생 가능성·영향도 매트릭스 및 대응 방안</p></div>
-      </div>
-    </div>
-
-    <div class="section">
-      <div class="section-header"><div class="section-num">3</div><h2>개인정보 흐름도</h2></div>
-      <div class="img-block">
-        <div class="img-placeholder" style="min-height:260px;"><span class="ph-icon">🖼</span><span>개인정보 흐름도 (수집 → 저장 → 파기) 문서</span></div>
-        <p class="img-caption">① 개인정보 수집·이용·파기 전 단계 흐름도</p>
-      </div>
-    </div>
-
-    <div class="section">
-      <div class="section-header"><div class="section-num">4</div><h2>접근권한 관리 대장</h2></div>
-      <table class="tbl">
-        <thead><tr><th>직책</th><th>접근 시스템</th><th>권한 수준</th><th>승인자</th></tr></thead>
-        <tbody>
-          <tr><td>DB 관리자</td><td>MySQL 전체</td><td>Read / Write</td><td>보안팀장</td></tr>
-          <tr><td>개발자</td><td>개발 DB</td><td>Read Only</td><td>팀장</td></tr>
-          <tr><td>CS 담당</td><td>주문·고객 테이블</td><td>Read Only</td><td>팀장</td></tr>
-          <tr><td>마케팅</td><td>집계 데이터만</td><td>Read Only</td><td>팀장</td></tr>
-        </tbody>
-      </table>
-      <p style="font-size:12px; color:var(--text-muted); margin-top:-8px;">② 직책별 최소 권한 원칙 적용 현황</p>
-    </div>
-
-    <div class="section">
-      <div class="section-header"><div class="section-num">5</div><h2>위험 평가 매트릭스</h2></div>
-      <div class="img-block">
-        <div class="img-placeholder" style="min-height:240px;"><span class="ph-icon">🖼</span><span>위험 평가 매트릭스 문서</span></div>
-        <p class="img-caption">③ 위협 시나리오별 발생 가능성 × 영향도 평가</p>
-      </div>
-      <table class="tbl" style="margin-top:16px;">
-        <thead><tr><th>위협 시나리오</th><th>가능성</th><th>영향도</th><th>위험도</th><th>대응 방안</th></tr></thead>
-        <tbody>
-          <tr><td>SQL Injection으로 DB 탈취</td><td>높음</td><td>매우 높음</td><td><span class="sev critical">Critical</span></td><td>Prepared Statement, WAF 도입</td></tr>
-          <tr><td>내부자 권한 남용</td><td>중간</td><td>높음</td><td><span class="sev high">High</span></td><td>최소 권한 원칙, 접근 로그 감사</td></tr>
-          <tr><td>패스워드 브루트포스</td><td>높음</td><td>중간</td><td><span class="sev medium">Medium</span></td><td>계정 잠금 정책, 2FA 적용</td></tr>
-        </tbody>
-      </table>
-    </div>
-
-  </div><!-- /tab3 -->
-
-  <a href="index.html#projects" class="btn-back">← 프로젝트 목록으로 돌아가기</a>
-
-</div><!-- /proj-body -->
-
-<footer>
-  <p>© 2025 서경우 &nbsp;·&nbsp;
-    <a href="https://github.com/kyungwoo36" target="_blank">GitHub</a>
-    <a href="https://linkedin.com/in/yourusername" target="_blank">LinkedIn</a>
-  </p>
-</footer>
-
+Status for the jail: sshd
+Currently banned: 1
+Banned IP list: 192.168.0.xxx</div><p class="sub-title">로그 확인</p><div class="code-block">sudo journalctl -u fail2ban
+# 또는
+sudo cat /var/log/fail2ban.log</div><div class="finding-card"><div class="finding-title">검증 결과</div><p>SSH 인증 실패가 반복된 상황에서 Fail2Ban의 sshd Jail이 이벤트를 탐지하고 공격 IP를 차단 목록에 등록하는 것을 확인했습니다. 로그를 통해 탐지 및 차단 이벤트 기록을 확인했습니다.</p></div><div class="evidence-title">실제 수행 증적</div><div class="evidence-gallery"><figure class="evidence-card" onclick="openLightbox('gitpicture/p4-10.png', 'SSH 로그인 실패 반복을 통한 무차별 대입 공격 시뮬레이션')"><img src="gitpicture/p4-10.png" alt="SSH 로그인 실패 반복을 통한 무차별 대입 공격 시뮬레이션" loading="lazy"><figcaption>SSH 로그인 실패 반복을 통한 무차별 대입 공격 시뮬레이션</figcaption></figure><figure class="evidence-card" onclick="openLightbox('gitpicture/p4-11.png', 'Fail2Ban 공격 IP 자동 차단 확인 (Banned IP List)')"><img src="gitpicture/p4-11.png" alt="Fail2Ban 공격 IP 자동 차단 확인 (Banned IP List)" loading="lazy"><figcaption>Fail2Ban 공격 IP 자동 차단 확인 (Banned IP List)</figcaption></figure><figure class="evidence-card" onclick="openLightbox('gitpicture/p4-12.png', 'Fail2Ban 로그 분석 (공격 탐지 및 차단 이벤트 기록)')"><img src="gitpicture/p4-12.png" alt="Fail2Ban 로그 분석 (공격 탐지 및 차단 이벤트 기록)" loading="lazy"><figcaption>Fail2Ban 로그 분석 (공격 탐지 및 차단 이벤트 기록)</figcaption></figure></div><div class="evidence-note">이미지를 클릭하면 원본 크기로 확대해서 확인할 수 있습니다.</div></div>
+<div class="section"><div class="section-header"><div class="section-num">5</div><h2>프로젝트 성과 및 향후 계획</h2></div><div class="finding-card"><div class="finding-title">프로젝트 성과</div><ul class="rule-list"><li class="rule-item"><div class="rule-icon">✓</div>Rocky Linux 서버 구축 및 운영 환경 구성</li><li class="rule-item"><div class="rule-icon">✓</div>Nginx 웹 서비스 및 OpenSSH 원격 관리 구성</li><li class="rule-item"><div class="rule-icon">✓</div>firewalld 기반 HTTP·SSH 접근 제어 정책 적용</li><li class="rule-item"><div class="rule-icon">✓</div>Nmap을 이용한 서비스 노출 점검 수행</li><li class="rule-item"><div class="rule-icon">✓</div>Fail2Ban 기반 SSH Brute Force 탐지 및 자동 차단 검증</li><li class="rule-item"><div class="rule-icon">✓</div>보안 이벤트 로그 분석 경험 확보</li></ul></div><p class="sub-title">배운 점</p><p>서버 구축은 서비스를 설치하는 것에서 끝나는 것이 아니라, 방화벽 정책 적용과 서비스 노출 점검, 공격 탐지 및 로그 분석까지 이어지는 운영 보안 활동이라는 점을 이해했습니다. SSH 로그인 실패 상황을 직접 재현하고 Fail2Ban의 자동 차단을 확인하면서 서버 보안 운영의 중요성을 경험했습니다.</p><p class="sub-title">향후 계획</p><ul class="rule-list"><li class="rule-item"><div class="rule-icon">→</div>HTTPS 적용 및 인증서 구성</li><li class="rule-item"><div class="rule-icon">→</div>Reverse Proxy 환경 구축</li><li class="rule-item"><div class="rule-icon">→</div>Wazuh 기반 SIEM 및 로그 관제 환경 구축</li><li class="rule-item"><div class="rule-icon">→</div>중앙 로그 관리 및 보안 이벤트 모니터링 구현</li></ul></div>
+</div>
+<a href="index.html#projects" class="btn-back">← 프로젝트 목록으로 돌아가기</a>
+</div>
+<footer><p>© 2026 서경우 &nbsp;·&nbsp;<a href="https://github.com/kyungwoo36" target="_blank" rel="noopener">GitHub</a></p></footer>
 <script>
-  function switchTab(e, tabId) {
-    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
-    document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
-    e.currentTarget.classList.add('active');
-    document.getElementById(tabId).classList.add('active');
-    window.scrollTo({ top: document.querySelector('.tab-nav').offsetTop - 68, behavior: 'smooth' });
-  }
+function switchTab(e, tabId) {
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+  e.currentTarget.classList.add('active');
+  document.getElementById(tabId).classList.add('active');
+  window.scrollTo({ top: document.querySelector('.tab-nav').offsetTop - 68, behavior: 'smooth' });
+}
+function openLightbox(src, alt){const b=document.getElementById('lightbox');const i=document.getElementById('lightbox-img');i.src=src;i.alt=alt;b.classList.add('open');document.body.style.overflow='hidden';}
+function closeLightbox(e){if(e.target.id==='lightbox'||e.target.classList.contains('lightbox-close')){document.getElementById('lightbox').classList.remove('open');document.body.style.overflow='';}}
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){document.getElementById('lightbox').classList.remove('open');document.body.style.overflow='';}});
 </script>
+<div id="lightbox" class="lightbox" onclick="closeLightbox(event)"><button class="lightbox-close" aria-label="닫기">×</button><img id="lightbox-img" src="" alt=""></div>
 </body>
 </html>
